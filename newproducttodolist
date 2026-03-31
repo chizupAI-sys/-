@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>蛋糕新品開發排程工具 - 部門協作版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f1f5f9; }
+        .tab-active { border-bottom: 3px solid #ec4899; color: #ec4899; font-weight: bold; }
+        .dept-btn-active { background-color: #475569; color: white; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background-color: #e2e8f0; }
+        .calendar-day { min-height: 110px; background-color: white; padding: 4px; font-size: 0.7rem; }
+        .task-tag { font-size: 9px; padding: 1px 4px; border-radius: 3px; margin-bottom: 2px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left-width: 3px; }
+        .dept-rd { border-left-color: #3b82f6; background-color: #dbeafe; color: #1e40af; }
+        .dept-design { border-left-color: #ec4899; background-color: #fce7f3; color: #9d174d; }
+        .dept-mkt { border-left-color: #f59e0b; background-color: #fef3c7; color: #92400e; }
+        .dot-rd { background-color: #3b82f6; }
+        .dot-design { background-color: #ec4899; }
+        .dot-mkt { background-color: #f59e0b; }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+    <div class="max-w-6xl mx-auto bg-white shadow-2xl rounded-3xl overflow-hidden">
+        <!-- Header Section -->
+        <div class="bg-slate-800 p-6 text-white">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <div>
+                    <h1 class="text-2xl font-bold">🎂 造型蛋糕開發排程控管</h1>
+                    <p class="text-slate-400 text-sm mt-1">130天跨部門協作流水線</p>
+                </div>
+                <div class="bg-slate-700 p-4 rounded-xl flex flex-col md:flex-row items-center gap-4">
+                    <label for="launchDate" class="text-sm font-medium">正式上線日 (T-Day)：</label>
+                    <input type="date" id="launchDate" class="text-slate-900 px-3 py-1.5 rounded-lg focus:ring-2 focus:ring-pink-500 outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- Department Filter -->
+        <div class="bg-slate-100 px-6 py-3 flex flex-wrap gap-2 border-b">
+            <span class="text-sm font-bold text-slate-500 mr-2 self-center">部門篩選：</span>
+            <button onclick="filterDept('all')" id="dept-all" class="dept-btn-active px-4 py-1 rounded-full text-xs font-bold transition hover:bg-slate-200">全體任務</button>
+            <button onclick="filterDept('rd')" id="dept-rd" class="bg-white border px-4 py-1 rounded-full text-xs font-bold transition hover:bg-blue-50">產品生產部</button>
+            <button onclick="filterDept('design')" id="dept-design" class="bg-white border px-4 py-1 rounded-full text-xs font-bold transition hover:bg-pink-50">設計部</button>
+            <button onclick="filterDept('mkt')" id="dept-mkt" class="bg-white border px-4 py-1 rounded-full text-xs font-bold transition hover:bg-amber-50">行銷部</button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex border-b bg-white">
+            <button onclick="switchTab('text')" id="tab-text" class="flex-1 py-4 text-sm tab-active">📋 詳細說明</button>
+            <button onclick="switchTab('timeline')" id="tab-timeline" class="flex-1 py-4 text-sm transition">⏳ 視覺時軸</button>
+            <button onclick="switchTab('calendar')" id="tab-calendar" class="flex-1 py-4 text-sm transition">📅 排程日曆</button>
+        </div>
+
+        <!-- Main Content -->
+        <div class="p-6 min-h-[600px]">
+            
+            <!-- Tab: Detailed List -->
+            <div id="content-text" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+            <!-- Tab: Timeline -->
+            <div id="content-timeline" class="hidden relative p-4 md:p-10">
+                <div class="absolute border-l-2 border-slate-200 h-full left-1/2 transform -translate-x-1/2"></div>
+                <div id="timeline-container" class="space-y-12"></div>
+            </div>
+
+            <!-- Tab: Calendar -->
+            <div id="content-calendar" class="hidden">
+                <div class="mb-6 flex justify-between items-center">
+                    <h3 id="calendar-month-label" class="text-xl font-bold text-slate-700">月份</h3>
+                    <div class="flex gap-2">
+                        <button onclick="changeMonth(-1)" class="p-2 hover:bg-slate-100 rounded-lg">◀︎</button>
+                        <button onclick="changeMonth(1)" class="p-2 hover:bg-slate-100 rounded-lg">▶︎</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-7 text-center font-bold text-xs text-slate-500 py-3">
+                    <div class="text-red-400">SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div class="text-blue-400">SAT</div>
+                </div>
+                <div id="calendar-grid" class="calendar-grid border border-slate-200 rounded-xl overflow-hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const scheduleData = [
+            { 
+                phase: "第一階段：市場洞察與包裝初研", 
+                days: [130, 110], 
+                tasks: [
+                    { dept: 'rd', name: '趨勢 IP 調研與口味分析' },
+                    { dept: 'design', name: '▶︎包裝更改◀︎ 評估設計' },
+                    { dept: 'mkt', name: '建立 50-100 位 KOL/團媽開發清單' },
+                    { dept: 'mkt', name: '品牌核心故事定調' }
+                ]
+            },
+            { 
+                phase: "第二階段：概念定型與設計提案", 
+                days: [109, 96], 
+                tasks: [
+                    { dept: 'rd', name: '▶︎新品確認◀︎ (配方與外觀定稿)' },
+                    { dept: 'design', name: '提案 ▶︎烙印設計◀︎' },
+                    { dept: 'design', name: '▶︎烙印設計◀︎ 定稿發包' },
+                    { dept: 'mkt', name: '初步意願詢問 (Soft Outreach)' }
+                ]
+            },
+            { 
+                phase: "第三階段：打樣測試與視覺企劃", 
+                days: [95, 68], 
+                tasks: [
+                    { dept: 'rd', name: '多輪口味打樣與運輸測試' },
+                    { dept: 'design', name: '提案 ▶︎商品拍攝◀︎ 視覺風格' },
+                    { dept: 'design', name: '▶︎包裝貼紙設計◀︎' },
+                    { dept: 'design', name: '▶︎營養標貼紙◀︎ 製作核對' },
+                    { dept: 'mkt', name: '正式提案發送、洽談分潤合約' }
+                ]
+            },
+            { 
+                phase: "第四階段：成品製作與素材捕獲", 
+                days: [67, 54], 
+                tasks: [
+                    { dept: 'rd', name: '▶︎拍攝樣品申請◀︎ 產出完美成品' },
+                    { dept: 'design', name: '定案 ▶︎商品拍攝◀︎ 執行' },
+                    { dept: 'design', name: '▶︎商品修圖◀︎ 與視覺優化' },
+                    { dept: 'design', name: '▶︎款式/口味/日曆貼紙◀︎ 定稿' },
+                    { dept: 'mkt', name: '鎖定 KOL/團媽開團與發文排期' }
+                ]
+            },
+            { 
+                phase: "第五階段：數位行銷素材產製", 
+                days: [53, 33], 
+                tasks: [
+                    { dept: 'rd', name: '包材到貨檢驗、原料備貨' },
+                    { dept: 'design', name: '▶︎商品頁面◀︎ 上架圖產製' },
+                    { dept: 'design', name: '▶︎主視覺設計◀︎ (KV定案)' },
+                    { dept: 'design', name: '▶︎Google Pmax-主視覺◀︎ 多尺寸產出' },
+                    { dept: 'mkt', name: '行銷樣品分批寄送與內容審核' }
+                ]
+            },
+            { 
+                phase: "第六階段：全面預熱與實體佈置", 
+                days: [32, 1], 
+                tasks: [
+                    { dept: 'rd', name: '生產 SOP 培訓與產能分配' },
+                    { dept: 'design', name: '▶︎單張 DM ◀︎ 與 ▶︎活動頁面◀︎' },
+                    { dept: 'design', name: '▶︎圖文選單◀︎ 與 ▶︎FB Banner◀︎' },
+                    { dept: 'design', name: '▶︎門市海報◀︎ 與 ▶︎門市菜單◀︎' },
+                    { dept: 'mkt', name: '早鳥預售/團購啟動 (T-14)' }
+                ]
+            },
+            { 
+                phase: "第七階段：正式上線 (Launch Day)", 
+                days: [0, 0], 
+                tasks: [
+                    { dept: 'rd', name: '現場生產監控與品質巡檢' },
+                    { dept: 'design', name: '廣告點擊素材動態優化' },
+                    { dept: 'mkt', name: '正式發售廣告啟動、UGC 蒐集' }
+                ]
+            }
+        ];
+
+        let currentLaunchDate = new Date();
+        currentLaunchDate.setDate(currentLaunchDate.getDate() + 130); 
+        let calendarFocusDate = new Date(currentLaunchDate);
+        let selectedDept = 'all';
+
+        window.onload = () => {
+            const dateInput = document.getElementById('launchDate');
+            dateInput.value = currentLaunchDate.toISOString().split('T')[0];
+            dateInput.addEventListener('change', (e) => {
+                currentLaunchDate = new Date(e.target.value);
+                calendarFocusDate = new Date(currentLaunchDate);
+                renderAll();
+            });
+            renderAll();
+        };
+
+        function filterDept(dept) {
+            selectedDept = dept;
+            ['all', 'rd', 'design', 'mkt'].forEach(d => {
+                document.getElementById(`dept-${d}`).classList.remove('dept-btn-active', 'text-white');
+                if(d !== 'all') document.getElementById(`dept-${d}`).classList.add('bg-white');
+            });
+            document.getElementById(`dept-${dept}`).classList.add('dept-btn-active');
+            document.getElementById(`dept-${dept}`).classList.remove('bg-white');
+            renderAll();
+        }
+
+        function switchTab(tab) {
+            ['text', 'timeline', 'calendar'].forEach(t => {
+                document.getElementById(`content-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('tab-active');
+            });
+            document.getElementById(`content-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).classList.add('tab-active');
+        }
+
+        function getCalculatedDate(offset) {
+            const d = new Date(currentLaunchDate);
+            d.setDate(d.getDate() - offset);
+            return d.toLocaleDateString('zh-TW', { month: '2-digit', day: '2-digit' });
+        }
+
+        function renderAll() {
+            renderTextTab();
+            renderTimelineTab();
+            renderCalendar();
+        }
+
+        function renderTextTab() {
+            const container = document.getElementById('content-text');
+            container.innerHTML = '';
+            
+            scheduleData.forEach(item => {
+                const filteredTasks = item.tasks.filter(t => selectedDept === 'all' || t.dept === selectedDept);
+                if (filteredTasks.length === 0) return;
+
+                const startDate = getCalculatedDate(item.days[0]);
+                const endDate = getCalculatedDate(item.days[1]);
+                const dateString = item.days[0] === 0 ? startDate : `${startDate} ~ ${endDate}`;
+
+                let taskHtml = filteredTasks.map(t => `
+                    <li class="flex items-center gap-2 text-xs text-slate-600 mb-2">
+                        <span class="w-1.5 h-1.5 rounded-full dot-${t.dept}"></span>
+                        ${t.name}
+                    </li>
+                `).join('');
+
+                container.innerHTML += `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">T - ${item.days[0]}</span>
+                            <span class="text-sm font-bold text-pink-500">${dateString}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm mb-4">${item.phase}</h4>
+                        <ul>${taskHtml}</ul>
+                    </div>
+                `;
+            });
+        }
+
+        function renderTimelineTab() {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = '';
+            
+            scheduleData.forEach((item, index) => {
+                const filteredTasks = item.tasks.filter(t => selectedDept === 'all' || t.dept === selectedDept);
+                if (filteredTasks.length === 0) return;
+
+                const isLeft = index % 2 === 0;
+                container.innerHTML += `
+                    <div class="flex items-center w-full ${isLeft ? 'flex-row' : 'flex-row-reverse'}">
+                        <div class="w-5/12 ${isLeft ? 'text-right pr-8' : 'text-left pl-8'}">
+                            <h4 class="font-bold text-slate-800">${item.phase}</h4>
+                            <p class="text-pink-500 font-bold text-sm">${getCalculatedDate(item.days[0])}</p>
+                        </div>
+                        <div class="z-10 bg-slate-800 w-8 h-8 rounded-full border-4 border-white shadow flex items-center justify-center text-white text-xs font-bold">
+                            ${index + 1}
+                        </div>
+                        <div class="w-5/12 ${isLeft ? 'pl-8' : 'pr-8'}">
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs text-slate-500">
+                                ${filteredTasks[0].name} ... 等任務
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function changeMonth(dir) {
+            calendarFocusDate.setMonth(calendarFocusDate.getMonth() + dir);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            const monthLabel = document.getElementById('calendar-month-label');
+            grid.innerHTML = '';
+
+            const year = calendarFocusDate.getFullYear();
+            const month = calendarFocusDate.getMonth();
+            monthLabel.innerText = `${year}年 ${month + 1}月`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) grid.innerHTML += `<div class="calendar-day bg-slate-50"></div>`;
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const currentDate = new Date(year, month, d);
+                const diffDays = Math.ceil((currentLaunchDate - currentDate) / (1000 * 60 * 60 * 24));
+                
+                let tags = '';
+                scheduleData.forEach(p => {
+                    const tasksInDay = p.tasks.filter(t => (selectedDept === 'all' || t.dept === selectedDept));
+                    if (diffDays === p.days[0] && tasksInDay.length > 0) {
+                        tags += `<span class="task-tag dept-${tasksInDay[0].dept}">${tasksInDay[0].name}</span>`;
+                    }
+                });
+
+                const isToday = new Date().toDateString() === currentDate.toDateString();
+                const isTDay = diffDays === 0;
+
+                grid.innerHTML += `
+                    <div class="calendar-day border border-slate-100 ${isTDay ? 'bg-pink-50 ring-2 ring-pink-500 ring-inset' : ''} ${isToday ? 'bg-amber-50' : ''}">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="font-bold ${currentDate.getDay() === 0 ? 'text-red-400' : currentDate.getDay() === 6 ? 'text-blue-400' : 'text-slate-400'}">${d}</span>
+                            <span class="text-[8px] bg-slate-100 px-1 rounded text-slate-500">${diffDays >= 0 ? 'T-'+diffDays : ''}</span>
+                        </div>
+                        <div class="overflow-y-auto max-h-[70px]">${tags}</div>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
